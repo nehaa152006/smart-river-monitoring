@@ -1,0 +1,264 @@
+/**
+ * Firebase/Firestore Schema Definitions
+ * 
+ * This file contains the Firestore schema definitions and security rules for real-time data.
+ * Firestore is used for real-time updates, device telemetry, and live monitoring.
+ */
+
+import { firestore } from 'firebase-admin';
+
+// Type definitions for Firestore documents
+export interface RealtimeReading {
+  siteId: string;
+  deviceId: string;
+  timestamp: firestore.Timestamp;
+  currentLevel: number;
+  rawLevel: number;
+  deviceStatus: {
+    batteryLevel: number;
+    signalStrength: number;
+    health: 'good' | 'warning' | 'error';
+    lastHeartbeat: firestore.Timestamp;
+  };
+  forecast: {
+    next1h: number;
+    next24h: number;
+    confidence: number;
+  };
+}
+
+export interface DeviceTelemetry {
+  timestamp: firestore.Timestamp;
+  metrics: {
+    cpu: number;
+    memory: number;
+    storage: number;
+    temperature: number;
+    uptime: number;
+  };
+  diagnostics: {
+    errors: string[];
+    warnings: string[];
+    lastRestart: firestore.Timestamp;
+  };
+  network: {
+    signalStrength: number;
+    connection: 'wifi' | 'cellular' | 'ethernet';
+    ip: string;
+  };
+}
+
+export interface Alert {
+  id: string;
+  siteId: string;
+  deviceId?: string;
+  type: 'water_level' | 'device_health' | 'maintenance' | 'forecast';
+  severity: 'info' | 'warning' | 'critical';
+  message: string;
+  timestamp: firestore.Timestamp;
+  status: 'active' | 'acknowledged' | 'resolved';
+  acknowledgedBy?: string;
+  acknowledgedAt?: firestore.Timestamp;
+}
+
+// Collection structure
+export const COLLECTIONS = {
+  // Real-time sensor readings (1 doc per site)
+  realtime_readings: {
+    [siteId: string]: RealtimeReading
+  },
+  
+  // Device telemetry (1 doc per device)
+  device_telemetry: {
+    [deviceId: string]: DeviceTelemetry
+  },
+  
+  // Active alerts
+  active_alerts: {
+    [alertId: string]: Alert
+  },
+  
+  // Site status and metadata cache
+  site_status: {
+    [siteId: string]: {
+      lastUpdate: firestore.Timestamp;
+      operationalStatus: 'online' | 'offline' | 'maintenance';
+      activeDevices: number;
+      currentAlerts: number;
+      healthScore: number;
+    }
+  }
+};
+
+// Firestore Security Rules
+export const SECURITY_RULES = `
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function hasRole(role) {
+      return request.auth.token.role == role;
+    }
+    
+    function hasReadAccess(siteId) {
+      return isAuthenticated() && (
+        hasRole('admin') ||
+        hasRole('operator') ||
+        exists(/databases/$(database)/documents/user_site_access/$(request.auth.uid)_$(siteId))
+      );
+    }
+    
+    function hasWriteAccess(siteId) {
+      return isAuthenticated() && (
+        hasRole('admin') ||
+        hasRole('operator')
+      );
+    }
+    
+    function isDeviceAuthenticated(deviceId) {
+      return request.auth.token.device_id == deviceId;
+    }
+
+    // Real-time readings
+    match /realtime_readings/{siteId} {
+      allow read: if hasReadAccess(siteId);
+      allow write: if hasWriteAccess(siteId) || isDeviceAuthenticated(resource.data.deviceId);
+    }
+    
+    // Device telemetry
+    match /device_telemetry/{deviceId} {
+      allow read: if hasReadAccess(resource.data.siteId);
+      allow write: if isDeviceAuthenticated(deviceId);
+    }
+    
+    // Alerts
+    match /active_alerts/{alertId} {
+      allow read: if hasReadAccess(resource.data.siteId);
+      allow write: if hasWriteAccess(resource.data.siteId);
+    }
+    
+    // Site status
+    match /site_status/{siteId} {
+      allow read: if hasReadAccess(siteId);
+      allow write: if hasWriteAccess(siteId);
+    }
+  }
+}
+`;
+
+// Recommended composite indexes
+export const COMPOSITE_INDEXES = [
+  {
+    collectionGroup: 'active_alerts',
+    queryScope: 'COLLECTION',
+    fields: [
+      { fieldPath: 'siteId', order: 'ASCENDING' },
+      { fieldPath: 'severity', order: 'ASCENDING' },
+      { fieldPath: 'timestamp', order: 'DESCENDING' }
+    ]
+  },
+  {
+    collectionGroup: 'device_telemetry',
+    queryScope: 'COLLECTION',
+    fields: [
+      { fieldPath: 'metrics.health', order: 'ASCENDING' },
+      { fieldPath: 'timestamp', order: 'DESCENDING' }
+    ]
+  }
+];
+
+// Data retention and cleanup configuration
+export const RETENTION_CONFIG = {
+  realtime_readings: {
+    maxAge: '7d',  // Keep only last 7 days
+    cleanupInterval: '1h'
+  },
+  device_telemetry: {
+    maxAge: '30d',
+    cleanupInterval: '1d'
+  },
+  resolved_alerts: {
+    maxAge: '90d',
+    cleanupInterval: '1d'
+  }
+};
+
+// Example Cloud Functions triggers
+export const RECOMMENDED_TRIGGERS = {
+  // Update site status on new readings
+  onNewReading: `
+    exports.updateSiteStatus = functions.firestore
+      .document('realtime_readings/{siteId}')
+      .onWrite((change, context) => {
+        const newData = change.after.data();
+        return admin.firestore()
+          .collection('site_status')
+          .doc(context.params.siteId)
+          .set({
+            lastUpdate: admin.firestore.FieldValue.serverTimestamp(),
+            operationalStatus: newData.deviceStatus.health === 'error' ? 'offline' : 'online',
+            currentLevel: newData.currentLevel
+          }, { merge: true });
+      });
+  `,
+  
+  // Cleanup old data
+  scheduledCleanup: `
+    exports.cleanupOldData = functions.pubsub
+      .schedule('every 24 hours')
+      .onRun(async (context) => {
+        const cutoff = admin.firestore.Timestamp.fromDate(
+          new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+        );
+        
+        // Delete old readings
+        const snapshot = await admin.firestore()
+          .collection('realtime_readings')
+          .where('timestamp', '<', cutoff)
+          .get();
+          
+        const batch = admin.firestore().batch();
+        snapshot.docs.forEach((doc) => {
+          batch.delete(doc.ref);
+        });
+        
+        return batch.commit();
+      });
+  `
+};
+
+// Real-time sync configuration
+export const SYNC_CONFIG = {
+  enablePersistence: true,
+  synchronizeTabs: true,
+  cacheSizeBytes: 50000000, // 50MB
+  experimentalForceOwningTab: true
+};
+
+// Example usage in application
+export const USAGE_EXAMPLE = `
+// Initialize Firestore
+const db = admin.firestore();
+
+// Write real-time reading
+async function updateReading(siteId: string, reading: RealtimeReading) {
+  await db.collection('realtime_readings')
+    .doc(siteId)
+    .set(reading, { merge: true });
+}
+
+// Listen for changes
+function subscribeToSite(siteId: string, callback: (reading: RealtimeReading) => void) {
+  return db.collection('realtime_readings')
+    .doc(siteId)
+    .onSnapshot((snapshot) => {
+      if (snapshot.exists) {
+        callback(snapshot.data() as RealtimeReading);
+      }
+    });
+}
+`;

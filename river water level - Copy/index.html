@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart River Monitoring System</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="loading-screen">
+        <div class="loading-spinner">
+            <i class="fas fa-water"></i>
+            <div class="spinner"></div>
+        </div>
+        <p>Loading Smart River Monitoring System...</p>
+    </div>
+
+    <!-- Login Page -->
+    <div id="login-page" class="page">
+        <div class="login-container">
+            <div class="login-card">
+                <div class="logo-section">
+                    <i class="fas fa-water logo-icon"></i>
+                    <h1>Smart River Monitor</h1>
+                    <p>Water Level Monitoring System</p>
+                </div>
+                <form id="login-form" class="login-form">
+                    <div class="form-group">
+                        <label for="username">Username / Email</label>
+                        <input type="text" id="username" name="username" required>
+                        <i class="fas fa-user input-icon"></i>
+                    </div>
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <input type="password" id="password" name="password" required>
+                        <i class="fas fa-lock input-icon"></i>
+                        <button type="button" class="toggle-password" onclick="togglePassword()">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    <button type="submit" class="login-btn">
+                        <i class="fas fa-sign-in-alt"></i>
+                        Sign In
+                    </button>
+                    <a href="#" class="forgot-password">Forgot Password?</a>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="main-app" class="main-app" style="display: none;">
+        <!-- Top Navigation Bar -->
+        <nav class="top-nav">
+            <div class="nav-brand">
+                <button class="mobile-menu-btn" onclick="toggleMobileMenu()">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <i class="fas fa-water brand-icon"></i>
+                <span class="brand-text">Smart River Monitor</span>
+            </div>
+            <div class="nav-center">
+                <div class="status-indicator">
+                    <i class="fas fa-circle online"></i>
+                    <span>System Online</span>
+                </div>
+            </div>
+            <div class="nav-actions">
+                <div class="notifications">
+                    <button class="notification-btn" onclick="showNotifications()">
+                        <i class="fas fa-bell"></i>
+                        <span class="notification-badge">3</span>
+                    </button>
+                </div>
+                <div class="user-profile">
+                    <button class="profile-btn" onclick="toggleProfileMenu()">
+                        <img src="https://via.placeholder.com/40x40/4CAF50/white?text=U" alt="User Avatar">
+                        <span>Field Operator</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                    <div class="profile-menu" id="profile-menu">
+                        <a href="#" onclick="showPage('profile')"><i class="fas fa-user"></i> Profile</a>
+                        <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Side Navigation -->
+        <aside class="side-nav" id="side-nav">
+            <ul class="nav-menu">
+                <li><a href="#" onclick="showPage('dashboard')" class="nav-item active">
+                    <i class="fas fa-tachometer-alt"></i><span>Dashboard</span>
+                </a></li>
+                <li><a href="#" onclick="showPage('sites')" class="nav-item">
+                    <i class="fas fa-map-marker-alt"></i><span>Sites</span>
+                </a></li>
+                <li><a href="#" onclick="showPage('alerts')" class="nav-item">
+                    <i class="fas fa-exclamation-triangle"></i><span>Alerts</span>
+                </a></li>
+                <li><a href="#" onclick="showPage('heatmap')" class="nav-item">
+                    <i class="fas fa-map"></i><span>Risk Heat-Map</span>
+                </a></li>
+                <li><a href="#" onclick="showPage('devices')" class="nav-item">
+                    <i class="fas fa-microchip"></i><span>Device Management</span>
+                </a></li>
+                <li><a href="#" onclick="showPage('analytics')" class="nav-item">
+                    <i class="fas fa-chart-line"></i><span>Analytics</span>
+                </a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Dashboard Page -->
+            <div id="dashboard-page" class="content-page active">
+                <div class="page-header">
+                    <h1>Dashboard Overview</h1>
+                    <div class="header-actions">
+                        <button class="refresh-btn" onclick="refreshData()">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                        <span class="last-updated">Last updated: <span id="last-updated-time">2 minutes ago</span></span>
+                    </div>
+                </div>
+
+                <!-- Summary Cards -->
+                <div class="summary-cards">
+                    <div class="card water-level-card">
+                        <div class="card-header">
+                            <h3>Current Water Level</h3>
+                            <i class="fas fa-tint card-icon"></i>
+                        </div>
+                        <div class="card-content">
+                            <div class="level-display">
+                                <span class="level-value" id="current-level">2.4</span>
+                                <span class="level-unit">m</span>
+                            </div>
+                            <div class="level-gauge">
+                                <canvas id="water-level-gauge"></canvas>
+                            </div>
+                            <div class="level-status safe">
+                                <i class="fas fa-check-circle"></i>
+                                <span>Safe Level</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card device-health-card">
+                        <div class="card-header">
+                            <h3>Device Health</h3>
+                            <i class="fas fa-heartbeat card-icon"></i>
+                        </div>
+                        <div class="card-content">
+                            <div class="health-score">
+                                <span class="score-value" id="health-score">92</span>
+                                <span class="score-unit">%</span>
+                            </div>
+                            <div class="health-breakdown">
+                                <div class="health-item">
+                                    <span>Battery</span>
+                                    <div class="health-bar">
+                                        <div class="health-fill" style="width: 85%"></div>
+                                    </div>
+                                    <span>85%</span>
+                                </div>
+                                <div class="health-item">
+                                    <span>Connectivity</span>
+                                    <div class="health-bar">
+                                        <div class="health-fill" style="width: 98%"></div>
+                                    </div>
+                                    <span>98%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card connectivity-card">
+                        <div class="card-header">
+                            <h3>Connectivity Status</h3>
+                            <i class="fas fa-wifi card-icon"></i>
+                        </div>
+                        <div class="card-content">
+                            <div class="connectivity-stats">
+                                <div class="stat">
+                                    <span class="stat-value online">12</span>
+                                    <span class="stat-label">Online</span>
+                                </div>
+                                <div class="stat">
+                                    <span class="stat-value warning">2</span>
+                                    <span class="stat-label">Warning</span>
+                                </div>
+                                <div class="stat">
+                                    <span class="stat-value offline">1</span>
+                                    <span class="stat-label">Offline</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card battery-card">
+                        <div class="card-header">
+                            <h3>Battery Status</h3>
+                            <i class="fas fa-battery-three-quarters card-icon"></i>
+                        </div>
+                        <div class="card-content">
+                            <div class="battery-overview">
+                                <div class="avg-battery">
+                                    <span class="battery-value">78</span>
+                                    <span class="battery-unit">%</span>
+                                    <span class="battery-label">Average</span>
+                                </div>
+                                <div class="battery-alerts">
+                                    <span class="low-battery-count">3</span>
+                                    <span class="low-battery-label">devices below 20%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Map and Charts Row -->
+                <div class="dashboard-row">
+                    <div class="map-container">
+                        <div class="card">
+                            <div class="card-header">
+                                <h3>Site Locations</h3>
+                                <div class="map-controls">
+                                    <button class="map-btn" onclick="toggleMapLayer('satellite')">
+                                        <i class="fas fa-satellite"></i>
+                                    </button>
+                                    <button class="map-btn" onclick="zoomToFit()">
+                                        <i class="fas fa-expand-arrows-alt"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="card-content">
+                                <div id="dashboard-map" class="map-widget"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <div class="card">
+                            <div class="card-header">
+                                <h3>Water Level Trends</h3>
+                                <div class="chart-controls">
+                                    <select id="trend-period" onchange="updateTrendChart()">
+                                        <option value="1h">Last Hour</option>
+                                        <option value="24h" selected>Last 24 Hours</option>
+                                        <option value="7d">Last Week</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="card-content">
+                                <canvas id="trend-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Forecast Chart -->
+                <div class="forecast-container">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Water Level Forecast</h3>
+                            <div class="forecast-info">
+                                <i class="fas fa-info-circle"></i>
+                                <span>Next 48 hours prediction with confidence intervals</span>
+                            </div>
+                        </div>
+                        <div class="card-content">
+                            <canvas id="forecast-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Other pages will be added here -->
+            <div id="sites-page" class="content-page">
+                <div class="page-header">
+                    <h1 id="site-page-title">Site Details</h1>
+                    <div class="header-actions">
+                        <select id="site-selector" onchange="selectSite()">
+                            <option value="">Select a site...</option>
+                        </select>
+                        <button class="refresh-btn" onclick="refreshSiteData()">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Site Not Selected State -->
+                <div id="no-site-selected" class="empty-state">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <h3>No Site Selected</h3>
+                    <p>Please select a monitoring site from the dropdown above to view detailed information.</p>
+                </div>
+
+                <!-- Site Detail Content -->
+                <div id="site-detail-content" class="site-detail" style="display: none;">
+                    <!-- Site Header -->
+                    <div class="site-header-card">
+                        <div class="card">
+                            <div class="card-content">
+                                <div class="site-header-info">
+                                    <div class="site-basic-info">
+                                        <h2 id="site-name">Site Name</h2>
+                                        <div class="site-meta">
+                                            <span class="site-id" id="site-id">RS-001</span>
+                                            <span class="site-location" id="site-coordinates">0.0000, 0.0000</span>
+                                            <span class="site-status" id="site-status">Status</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="site-current-data">
+                                        <div class="current-reading">
+                                            <span class="reading-value" id="current-reading">0.0</span>
+                                            <span class="reading-unit">m</span>
+                                            <span class="reading-label">Current Level</span>
+                                        </div>
+                                        
+                                        <div class="last-update">
+                                            <i class="fas fa-clock"></i>
+                                            <span id="last-update-time">--</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="threshold-indicators">
+                                    <div class="threshold-item">
+                                        <span class="threshold-label">Warning</span>
+                                        <span class="threshold-value warning" id="warning-threshold">0.0m</span>
+                                    </div>
+                                    <div class="threshold-item">
+                                        <span class="threshold-label">Danger</span>
+                                        <span class="threshold-value danger" id="danger-threshold">0.0m</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Device Health Dashboard -->
+                    <div class="device-health-section">
+                        <div class="section-row">
+                            <div class="health-card">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h3>Device Health</h3>
+                                        <i class="fas fa-heartbeat card-icon"></i>
+                                    </div>
+                                    <div class="card-content">
+                                        <div class="health-score-large">
+                                            <span class="score" id="device-health-score">92</span>
+                                            <span class="score-suffix">%</span>
+                                        </div>
+                                        
+                                        <div class="health-metrics">
+                                            <div class="metric">
+                                                <i class="fas fa-battery-three-quarters"></i>
+                                                <span class="metric-label">Battery</span>
+                                                <span class="metric-value" id="battery-level">85%</span>
+                                            </div>
+                                            
+                                            <div class="metric">
+                                                <i class="fas fa-wifi"></i>
+                                                <span class="metric-label">Connectivity</span>
+                                                <span class="metric-value" id="connectivity-status">WiFi</span>
+                                            </div>
+                                            
+                                            <div class="metric">
+                                                <i class="fas fa-balance-scale"></i>
+                                                <span class="metric-label">Tilt</span>
+                                                <span class="metric-value" id="tilt-reading">0.2°</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="device-info-card">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h3>Device Information</h3>
+                                        <i class="fas fa-microchip card-icon"></i>
+                                    </div>
+                                    <div class="card-content">
+                                        <div class="device-specs">
+                                            <div class="spec-item">
+                                                <span class="spec-label">Device Type</span>
+                                                <span class="spec-value">Water Level Sensor</span>
+                                            </div>
+                                            
+                                            <div class="spec-item">
+                                                <span class="spec-label">Firmware Version</span>
+                                                <span class="spec-value">v2.1.3</span>
+                                            </div>
+                                            
+                                            <div class="spec-item">
+                                                <span class="spec-label">Installation Date</span>
+                                                <span class="spec-value">Jan 15, 2024</span>
+                                            </div>
+                                            
+                                            <div class="spec-item">
+                                                <span class="spec-label">Calibration</span>
+                                                <span class="spec-value status-ok">Up to date</span>
+                                            </div>
+                                            
+                                            <div class="spec-item">
+                                                <span class="spec-label">Data Quality</span>
+                                                <span class="spec-value" id="data-quality">Excellent</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Section -->
+                    <div class="charts-section">
+                        <div class="chart-tabs">
+                            <button class="tab-btn active" onclick="showChart('historical')">
+                                <i class="fas fa-chart-line"></i> Historical Data
+                            </button>
+                            <button class="tab-btn" onclick="showChart('forecast')">
+                                <i class="fas fa-chart-area"></i> Forecast
+                            </button>
+                            <button class="tab-btn" onclick="showChart('tilt')">
+                                <i class="fas fa-balance-scale"></i> Tilt Analysis
+                            </button>
+                        </div>
+                        
+                        <div class="chart-container">
+                            <div id="historical-chart-card" class="chart-card active">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h3>Water Level History</h3>
+                                        <div class="chart-controls">
+                                            <select id="history-period" onchange="updateHistoricalChart()">
+                                                <option value="1h">Last Hour</option>
+                                                <option value="24h" selected>Last 24 Hours</option>
+                                                <option value="7d">Last Week</option>
+                                            </select>
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="show-raw-data" onchange="toggleRawData()">
+                                                <span class="toggle-slider"></span>
+                                                <span class="toggle-label">Show Raw Data</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="card-content">
+                                        <canvas id="site-historical-chart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div id="forecast-chart-card" class="chart-card">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h3>Water Level Forecast</h3>
+                                        <div class="forecast-info">
+                                            <i class="fas fa-info-circle"></i>
+                                            <span>48-hour prediction with confidence bands</span>
+                                        </div>
+                                    </div>
+                                    <div class="card-content">
+                                        <canvas id="site-forecast-chart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div id="tilt-chart-card" class="chart-card">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h3>Device Tilt Analysis</h3>
+                                        <div class="tilt-status" id="tilt-status">
+                                            <i class="fas fa-check-circle"></i>
+                                            <span>Device Stable</span>
+                                        </div>
+                                    </div>
+                                    <div class="card-content">
+                                        <canvas id="site-tilt-chart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Alerts Section -->
+                    <div class="recent-alerts-section">
+                        <div class="card">
+                            <div class="card-header">
+                                <h3>Recent Alerts</h3>
+                                <button class="view-all-btn" onclick="showPage('alerts')">
+                                    <i class="fas fa-external-link-alt"></i> View All
+                                </button>
+                            </div>
+                            <div class="card-content">
+                                <div id="site-alerts-list" class="site-alerts-list">
+                                    <!-- Recent alerts will be loaded here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="alerts-page" class="content-page">
+                <div class="page-header">
+                    <h1>Alerts & Notifications</h1>
+                    <div class="header-actions">
+                        <div class="alert-summary">
+                            <span class="alert-count danger" id="danger-count">0</span>
+                            <span class="alert-count warning" id="warning-count">0</span>
+                            <span class="alert-count info" id="info-count">0</span>
+                        </div>
+                        <button class="refresh-btn" onclick="refreshAlerts()">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Alert Filters -->
+                <div class="alert-filters">
+                    <div class="filter-group">
+                        <label for="severity-filter">Severity:</label>
+                        <select id="severity-filter" onchange="filterAlerts()">
+                            <option value="all">All Severities</option>
+                            <option value="danger">Danger</option>
+                            <option value="warning">Warning</option>
+                            <option value="info">Info</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <label for="status-filter">Status:</label>
+                        <select id="status-filter" onchange="filterAlerts()">
+                            <option value="all">All Statuses</option>
+                            <option value="active">Active</option>
+                            <option value="acknowledged">Acknowledged</option>
+                            <option value="resolved">Resolved</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <label for="site-filter">Site:</label>
+                        <select id="site-filter" onchange="filterAlerts()">
+                            <option value="all">All Sites</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <button class="clear-filters-btn" onclick="clearAlertFilters()">
+                            <i class="fas fa-times"></i> Clear Filters
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Alert Actions -->
+                <div class="alert-actions">
+                    <div class="bulk-actions">
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="select-all-alerts" onchange="toggleSelectAll()">
+                            <span class="checkmark"></span>
+                            Select All
+                        </label>
+                        <button class="bulk-action-btn" onclick="bulkAcknowledge()" disabled>
+                            <i class="fas fa-check"></i> Acknowledge Selected
+                        </button>
+                        <button class="bulk-action-btn" onclick="bulkResolve()" disabled>
+                            <i class="fas fa-check-double"></i> Resolve Selected
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Alerts List -->
+                <div class="alerts-container">
+                    <div class="alerts-list" id="alerts-list">
+                        <!-- Alerts will be loaded here -->
+                    </div>
+                    
+                    <div class="alerts-pagination" id="alerts-pagination">
+                        <!-- Pagination will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Alert Detail Modal -->
+                <div id="alert-detail-modal" class="modal">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h3 id="alert-modal-title">Alert Details</h3>
+                            <button class="modal-close" onclick="closeAlertModal()">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="modal-body" id="alert-modal-body">
+                            <!-- Alert details will be loaded here -->
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-secondary" onclick="closeAlertModal()">Close</button>
+                            <button class="btn btn-primary" onclick="acknowledgeAlertFromModal()">
+                                <i class="fas fa-check"></i> Acknowledge
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="heatmap-page" class="content-page">
+                <div class="page-header">
+                    <h1>Risk Heat-Map</h1>
+                    <div class="header-actions">
+                        <div class="heatmap-status">
+                            <span class="status-indicator current">
+                                <i class="fas fa-clock"></i>
+                                <span id="current-time-label">Current Conditions</span>
+                            </span>
+                        </div>
+                        <button class="refresh-btn" onclick="refreshHeatmapData()">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Map Controls Panel -->
+                <div class="heatmap-controls">
+                    <div class="control-group">
+                        <label>Map Layer:</label>
+                        <div class="layer-buttons">
+                            <button class="layer-btn active" onclick="switchHeatmapLayer('street')">
+                                <i class="fas fa-map"></i> Street
+                            </button>
+                            <button class="layer-btn" onclick="switchHeatmapLayer('satellite')">
+                                <i class="fas fa-satellite"></i> Satellite
+                            </button>
+                            <button class="layer-btn" onclick="switchHeatmapLayer('terrain')">
+                                <i class="fas fa-mountain"></i> Terrain
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Risk Overlays:</label>
+                        <div class="overlay-toggles">
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="show-flood-zones" checked onchange="toggleFloodZones()">
+                                <span class="toggle-slider"></span>
+                                <span class="toggle-label">Flood Risk Zones</span>
+                            </label>
+                            
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="show-population" onchange="togglePopulationDensity()">
+                                <span class="toggle-slider"></span>
+                                <span class="toggle-label">Population Density</span>
+                            </label>
+                            
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="show-infrastructure" checked onchange="toggleInfrastructure()">
+                                <span class="toggle-slider"></span>
+                                <span class="toggle-label">Critical Infrastructure</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Heatmap Container -->
+                <div class="heatmap-container">
+                    <div class="heatmap-wrapper">
+                        <div id="risk-heatmap" class="risk-map"></div>
+                        
+                        <!-- Time Control Slider -->
+                        <div class="time-control-panel">
+                            <div class="time-control-header">
+                                <h4>Forecast Timeline</h4>
+                                <div class="time-display">
+                                    <span id="forecast-time-display">Current</span>
+                                </div>
+                            </div>
+                            
+                            <div class="time-slider-container">
+                                <input type="range" id="time-slider" min="0" max="48" value="0" step="1" 
+                                       oninput="updateForecastTime(this.value)" onchange="updateRiskVisualization(this.value)">
+                                
+                                <div class="time-markers">
+                                    <span class="time-marker">Current</span>
+                                    <span class="time-marker">+12h</span>
+                                    <span class="time-marker">+24h</span>
+                                    <span class="time-marker">+36h</span>
+                                    <span class="time-marker">+48h</span>
+                                </div>
+                            </div>
+                            
+                            <div class="time-controls">
+                                <button class="time-btn" onclick="playForecast()" id="play-btn">
+                                    <i class="fas fa-play"></i> Play
+                                </button>
+                                <button class="time-btn" onclick="resetForecast()">
+                                    <i class="fas fa-undo"></i> Reset
+                                </button>
+                                <button class="time-btn" onclick="exportHeatmap()">
+                                    <i class="fas fa-download"></i> Export
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Risk Legend -->
+                    <div class="risk-legend-panel">
+                        <div class="legend-header">
+                            <h4>Risk Levels</h4>
+                            <button class="legend-toggle" onclick="toggleLegend()">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="legend-content">
+                            <div class="risk-scale">
+                                <div class="risk-item high-risk">
+                                    <div class="risk-color"></div>
+                                    <div class="risk-info">
+                                        <span class="risk-label">High Risk</span>
+                                        <span class="risk-description">Immediate evacuation recommended</span>
+                                        <span class="risk-threshold">&gt; 4.5m water level</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="risk-item medium-risk">
+                                    <div class="risk-color"></div>
+                                    <div class="risk-info">
+                                        <span class="risk-label">Medium Risk</span>
+                                        <span class="risk-description">Monitor closely, prepare for action</span>
+                                        <span class="risk-threshold">3.5m - 4.5m water level</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="risk-item low-risk">
+                                    <div class="risk-color"></div>
+                                    <div class="risk-info">
+                                        <span class="risk-label">Low Risk</span>
+                                        <span class="risk-description">Normal conditions</span>
+                                        <span class="risk-threshold">&lt; 3.5m water level</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="legend-icons">
+                                <div class="icon-item">
+                                    <i class="fas fa-tint"></i>
+                                    <span>Monitoring Station</span>
+                                </div>
+                                <div class="icon-item">
+                                    <i class="fas fa-home"></i>
+                                    <span>Residential Area</span>
+                                </div>
+                                <div class="icon-item">
+                                    <i class="fas fa-hospital"></i>
+                                    <span>Critical Infrastructure</span>
+                                </div>
+                                <div class="icon-item">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    <span>High Risk Zone</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Risk Analysis Dashboard -->
+                <div class="risk-analysis-section">
+                    <div class="analysis-grid">
+                        <div class="risk-summary-card">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h3>Risk Summary</h3>
+                                    <i class="fas fa-chart-pie card-icon"></i>
+                                </div>
+                                <div class="card-content">
+                                    <div class="risk-stats">
+                                        <div class="stat-item">
+                                            <div class="stat-number high-risk" id="high-risk-count">2</div>
+                                            <div class="stat-label">High Risk Areas</div>
+                                        </div>
+                                        <div class="stat-item">
+                                            <div class="stat-number medium-risk" id="medium-risk-count">5</div>
+                                            <div class="stat-label">Medium Risk Areas</div>
+                                        </div>
+                                        <div class="stat-item">
+                                            <div class="stat-number low-risk" id="low-risk-count">12</div>
+                                            <div class="stat-label">Low Risk Areas</div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="population-at-risk">
+                                        <h4>Estimated Population at Risk</h4>
+                                        <div class="population-numbers">
+                                            <span class="pop-high">~2,500</span> High Risk
+                                            <span class="pop-medium">~8,200</span> Medium Risk
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="forecast-confidence-card">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h3>Forecast Confidence</h3>
+                                    <i class="fas fa-chart-line card-icon"></i>
+                                </div>
+                                <div class="card-content">
+                                    <div class="confidence-gauge">
+                                        <canvas id="confidence-gauge"></canvas>
+                                    </div>
+                                    
+                                    <div class="confidence-details">
+                                        <div class="confidence-item">
+                                            <span class="confidence-label">Next 6 hours</span>
+                                            <span class="confidence-value high">95%</span>
+                                        </div>
+                                        <div class="confidence-item">
+                                            <span class="confidence-label">Next 24 hours</span>
+                                            <span class="confidence-value medium">78%</span>
+                                        </div>
+                                        <div class="confidence-item">
+                                            <span class="confidence-label">Next 48 hours</span>
+                                            <span class="confidence-value low">62%</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="weather-impact-card">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h3>Weather Impact</h3>
+                                    <i class="fas fa-cloud-rain card-icon"></i>
+                                </div>
+                                <div class="card-content">
+                                    <div class="weather-forecast">
+                                        <div class="weather-item">
+                                            <i class="fas fa-cloud-rain"></i>
+                                            <div class="weather-info">
+                                                <span class="weather-time">Next 6h</span>
+                                                <span class="weather-desc">Heavy Rain Expected</span>
+                                                <span class="weather-impact high">High Impact</span>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="weather-item">
+                                            <i class="fas fa-cloud"></i>
+                                            <div class="weather-info">
+                                                <span class="weather-time">6-12h</span>
+                                                <span class="weather-desc">Moderate Rain</span>
+                                                <span class="weather-impact medium">Medium Impact</span>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="weather-item">
+                                            <i class="fas fa-sun"></i>
+                                            <div class="weather-info">
+                                                <span class="weather-time">12-24h</span>
+                                                <span class="weather-desc">Clearing Conditions</span>
+                                                <span class="weather-impact low">Low Impact</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="devices-page" class="content-page">
+                <div class="page-header">
+                    <h1>Device Management</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-primary" onclick="showAddDeviceModal()">
+                            <i class="fas fa-plus"></i> Add New Device
+                        </button>
+                        <button class="refresh-btn" onclick="refreshDevices()">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Device Overview Stats -->
+                <div class="device-overview">
+                    <div class="overview-card">
+                        <div class="overview-stat">
+                            <div class="stat-icon online">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-number" id="online-devices">12</span>
+                                <span class="stat-label">Online Devices</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="overview-card">
+                        <div class="overview-stat">
+                            <div class="stat-icon warning">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-number" id="warning-devices">2</span>
+                                <span class="stat-label">Need Attention</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="overview-card">
+                        <div class="overview-stat">
+                            <div class="stat-icon offline">
+                                <i class="fas fa-times-circle"></i>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-number" id="offline-devices">1</span>
+                                <span class="stat-label">Offline</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="overview-card">
+                        <div class="overview-stat">
+                            <div class="stat-icon battery">
+                                <i class="fas fa-battery-half"></i>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-number" id="avg-battery">78%</span>
+                                <span class="stat-label">Avg. Battery</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Device Filters -->
+                <div class="device-filters">
+                    <div class="filter-group">
+                        <label for="device-status-filter">Status:</label>
+                        <select id="device-status-filter" onchange="filterDevices()">
+                            <option value="all">All Devices</option>
+                            <option value="online">Online</option>
+                            <option value="warning">Need Attention</option>
+                            <option value="offline">Offline</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <label for="device-type-filter">Type:</label>
+                        <select id="device-type-filter" onchange="filterDevices()">
+                            <option value="all">All Types</option>
+                            <option value="water-level">Water Level Sensors</option>
+                            <option value="weather">Weather Stations</option>
+                            <option value="gateway">Gateways</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <label for="device-search">Search:</label>
+                        <input type="text" id="device-search" placeholder="Search devices..." oninput="searchDevices()">
+                    </div>
+                    
+                    <button class="clear-filters-btn" onclick="clearDeviceFilters()">
+                        <i class="fas fa-times"></i> Clear
+                    </button>
+                </div>
+
+                <!-- Device List -->
+                <div class="devices-container">
+                    <div class="devices-grid" id="devices-grid">
+                        <!-- Device cards will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Add Device Modal -->
+                <div id="add-device-modal" class="modal">
+                    <div class="modal-content large-modal">
+                        <div class="modal-header">
+                            <h3>Add New Device</h3>
+                            <button class="modal-close" onclick="closeAddDeviceModal()">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            <form id="add-device-form" class="device-form">
+                                <div class="form-section">
+                                    <h4>Basic Information</h4>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="device-name">Device Name *</label>
+                                            <input type="text" id="device-name" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="device-id">Device ID *</label>
+                                            <input type="text" id="device-id" required>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="device-type">Device Type *</label>
+                                            <select id="device-type" required>
+                                                <option value="">Select Type</option>
+                                                <option value="water-level">Water Level Sensor</option>
+                                                <option value="weather">Weather Station</option>
+                                                <option value="gateway">Gateway</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="device-model">Model</label>
+                                            <input type="text" id="device-model">
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-section">
+                                    <h4>Location</h4>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="device-location">Site Location *</label>
+                                            <input type="text" id="device-location" placeholder="e.g., Godavari Main Station" required>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="device-lat">Latitude *</label>
+                                            <input type="number" id="device-lat" step="0.000001" placeholder="18.7322" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="device-lng">Longitude *</label>
+                                            <input type="number" id="device-lng" step="0.000001" placeholder="84.3932" required>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-section">
+                                    <h4>Configuration</h4>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="warning-threshold">Warning Threshold (m)</label>
+                                            <input type="number" id="warning-threshold" step="0.1" placeholder="3.5">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="danger-threshold">Danger Threshold (m)</label>
+                                            <input type="number" id="danger-threshold" step="0.1" placeholder="4.2">
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="reporting-interval">Reporting Interval (minutes)</label>
+                                            <select id="reporting-interval">
+                                                <option value="1">1 minute</option>
+                                                <option value="5" selected>5 minutes</option>
+                                                <option value="10">10 minutes</option>
+                                                <option value="15">15 minutes</option>
+                                                <option value="30">30 minutes</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="device-notes">Notes</label>
+                                            <textarea id="device-notes" rows="3" placeholder="Additional notes about this device..."></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-secondary" onclick="closeAddDeviceModal()">Cancel</button>
+                            <button class="btn btn-primary" onclick="submitAddDevice()">
+                                <i class="fas fa-plus"></i> Add Device
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Device Settings Modal -->
+                <div id="device-settings-modal" class="modal">
+                    <div class="modal-content large-modal">
+                        <div class="modal-header">
+                            <h3 id="settings-modal-title">Device Settings</h3>
+                            <button class="modal-close" onclick="closeDeviceSettingsModal()">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="settings-tabs">
+                                <button class="tab-btn active" onclick="showSettingsTab('general')">General</button>
+                                <button class="tab-btn" onclick="showSettingsTab('calibration')">Calibration</button>
+                                <button class="tab-btn" onclick="showSettingsTab('connectivity')">Connectivity</button>
+                                <button class="tab-btn" onclick="showSettingsTab('maintenance')">Maintenance</button>
+                            </div>
+                            
+                            <div id="general-settings" class="settings-tab active">
+                                <form id="general-settings-form" class="device-form">
+                                    <div class="form-section">
+                                        <h4>Device Information</h4>
+                                        <div class="form-row">
+                                            <div class="form-group">
+                                                <label for="settings-device-name">Device Name</label>
+                                                <input type="text" id="settings-device-name">
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="settings-device-id">Device ID</label>
+                                                <input type="text" id="settings-device-id" readonly>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="form-row">
+                                            <div class="form-group">
+                                                <label for="settings-warning-threshold">Warning Threshold (m)</label>
+                                                <input type="number" id="settings-warning-threshold" step="0.1">
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="settings-danger-threshold">Danger Threshold (m)</label>
+                                                <input type="number" id="settings-danger-threshold" step="0.1">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                            
+                            <div id="calibration-settings" class="settings-tab">
+                                <div class="calibration-section">
+                                    <h4>Sensor Calibration</h4>
+                                    <div class="calibration-status">
+                                        <div class="status-item">
+                                            <span class="status-label">Last Calibration:</span>
+                                            <span class="status-value">Jan 15, 2024</span>
+                                        </div>
+                                        <div class="status-item">
+                                            <span class="status-label">Calibration Status:</span>
+                                            <span class="status-value status-ok">Up to date</span>
+                                        </div>
+                                        <div class="status-item">
+                                            <span class="status-label">Next Calibration:</span>
+                                            <span class="status-value">Apr 15, 2024</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="calibration-actions">
+                                        <button class="btn btn-warning" onclick="startCalibration()">
+                                            <i class="fas fa-tools"></i> Start Calibration
+                                        </button>
+                                        <button class="btn btn-secondary" onclick="resetCalibration()">
+                                            <i class="fas fa-undo"></i> Reset to Factory
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div id="connectivity-settings" class="settings-tab">
+                                <div class="connectivity-section">
+                                    <h4>Connection Settings</h4>
+                                    <div class="form-group">
+                                        <label for="wifi-ssid">WiFi SSID</label>
+                                        <input type="text" id="wifi-ssid">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="wifi-password">WiFi Password</label>
+                                        <input type="password" id="wifi-password">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="checkbox-container">
+                                            <input type="checkbox" id="gsm-fallback">
+                                            <span class="checkmark"></span>
+                                            Enable GSM Fallback
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div id="maintenance-settings" class="settings-tab">
+                                <div class="maintenance-section">
+                                    <h4>Maintenance Schedule</h4>
+                                    <div class="maintenance-status">
+                                        <div class="status-item">
+                                            <span class="status-label">Last Maintenance:</span>
+                                            <span class="status-value">Dec 20, 2023</span>
+                                        </div>
+                                        <div class="status-item">
+                                            <span class="status-label">Next Maintenance:</span>
+                                            <span class="status-value">Mar 20, 2024</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="maintenance-actions">
+                                        <button class="btn btn-info" onclick="scheduleMaintenance()">
+                                            <i class="fas fa-calendar"></i> Schedule Maintenance
+                                        </button>
+                                        <button class="btn btn-danger" onclick="reportIssue()">
+                                            <i class="fas fa-exclamation-triangle"></i> Report Issue
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-secondary" onclick="closeDeviceSettingsModal()">Cancel</button>
+                            <button class="btn btn-primary" onclick="saveDeviceSettings()">
+                                <i class="fas fa-save"></i> Save Settings
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="analytics-page" class="content-page">
+                <div class="page-header">
+                    <h1>Analytics & Data Export</h1>
+                    <div class="header-actions">
+                        <div class="time-range-selector">
+                            <label for="analytics-time-range">Time Range:</label>
+                            <select id="analytics-time-range" onchange="updateAnalytics()">
+                                <option value="7d">Last 7 Days</option>
+                                <option value="30d" selected>Last 30 Days</option>
+                                <option value="90d">Last 90 Days</option>
+                                <option value="1y">Last Year</option>
+                                <option value="custom">Custom Range</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-primary" onclick="showExportModal()">
+                            <i class="fas fa-download"></i> Export Data
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Summary Statistics -->
+                <div class="analytics-overview">
+                    <div class="overview-stat-card">
+                        <div class="stat-header">
+                            <h3>System Performance</h3>
+                            <i class="fas fa-chart-line stat-icon"></i>
+                        </div>
+                        <div class="stat-grid">
+                            <div class="stat-item">
+                                <span class="stat-label">Uptime</span>
+                                <span class="stat-value uptime" id="system-uptime">99.2%</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Data Accuracy</span>
+                                <span class="stat-value accuracy" id="data-accuracy">97.8%</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Avg Response</span>
+                                <span class="stat-value response" id="avg-response">2.1s</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="overview-stat-card">
+                        <div class="stat-header">
+                            <h3>Data Collection</h3>
+                            <i class="fas fa-database stat-icon"></i>
+                        </div>
+                        <div class="stat-grid">
+                            <div class="stat-item">
+                                <span class="stat-label">Total Readings</span>
+                                <span class="stat-value readings" id="total-readings">45,623</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Alerts Generated</span>
+                                <span class="stat-value alerts" id="total-alerts">187</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Data Points/Day</span>
+                                <span class="stat-value points" id="daily-points">1,520</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="overview-stat-card">
+                        <div class="stat-header">
+                            <h3>Model Performance</h3>
+                            <i class="fas fa-brain stat-icon"></i>
+                        </div>
+                        <div class="stat-grid">
+                            <div class="stat-item">
+                                <span class="stat-label">Prediction Accuracy</span>
+                                <span class="stat-value prediction" id="prediction-accuracy">94.5%</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">False Positives</span>
+                                <span class="stat-value false-pos" id="false-positives">3.2%</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Model Version</span>
+                                <span class="stat-value version" id="model-version">2.4.1</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analytics Charts Section -->
+                <div class="analytics-charts">
+                    <div class="chart-container full-width">
+                        <div class="chart-header">
+                            <h3>Water Level Trends</h3>
+                            <div class="chart-controls">
+                                <select id="trend-metric" onchange="updateTrendChart()">
+                                    <option value="average">Average Levels</option>
+                                    <option value="max">Maximum Levels</option>
+                                    <option value="min">Minimum Levels</option>
+                                    <option value="variance">Level Variance</option>
+                                </select>
+                            </div>
+                        </div>
+                        <canvas id="analytics-trend-chart"></canvas>
+                    </div>
+                    
+                    <div class="chart-row">
+                        <div class="chart-container half-width">
+                            <div class="chart-header">
+                                <h3>Alert Distribution</h3>
+                            </div>
+                            <canvas id="alert-distribution-chart"></canvas>
+                        </div>
+                        
+                        <div class="chart-container half-width">
+                            <div class="chart-header">
+                                <h3>Device Health Score</h3>
+                            </div>
+                            <canvas id="device-health-chart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-row">
+                        <div class="chart-container half-width">
+                            <div class="chart-header">
+                                <h3>Data Collection Rate</h3>
+                            </div>
+                            <canvas id="collection-rate-chart"></canvas>
+                        </div>
+                        
+                        <div class="chart-container half-width">
+                            <div class="chart-header">
+                                <h3>Prediction vs Actual</h3>
+                            </div>
+                            <canvas id="prediction-accuracy-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detailed Analytics Tables -->
+                <div class="analytics-tables">
+                    <div class="analytics-section">
+                        <div class="section-header">
+                            <h3>Site Performance Analysis</h3>
+                            <button class="btn btn-outline" onclick="exportSiteAnalytics()">
+                                <i class="fas fa-file-csv"></i> Export CSV
+                            </button>
+                        </div>
+                        <div class="analytics-table-container">
+                            <table class="analytics-table" id="site-performance-table">
+                                <thead>
+                                    <tr>
+                                        <th>Site Name</th>
+                                        <th>Uptime %</th>
+                                        <th>Avg Water Level</th>
+                                        <th>Peak Level</th>
+                                        <th>Alerts</th>
+                                        <th>Accuracy Score</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="site-performance-body">
+                                    <!-- Data populated by JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div class="analytics-section">
+                        <div class="section-header">
+                            <h3>Alert Response Analysis</h3>
+                            <button class="btn btn-outline" onclick="exportAlertAnalytics()">
+                                <i class="fas fa-file-csv"></i> Export CSV
+                            </button>
+                        </div>
+                        <div class="analytics-table-container">
+                            <table class="analytics-table" id="alert-response-table">
+                                <thead>
+                                    <tr>
+                                        <th>Alert Type</th>
+                                        <th>Total Count</th>
+                                        <th>Avg Response Time</th>
+                                        <th>Resolution Rate</th>
+                                        <th>Escalations</th>
+                                        <th>Trend</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="alert-response-body">
+                                    <!-- Data populated by JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Export Modal -->
+                <div id="export-modal" class="modal">
+                    <div class="modal-content large-modal">
+                        <div class="modal-header">
+                            <h3>Export Data</h3>
+                            <button class="modal-close" onclick="closeExportModal()">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            <form id="export-form" class="export-form">
+                                <div class="form-section">
+                                    <h4>Data Selection</h4>
+                                    <div class="export-options">
+                                        <div class="option-group">
+                                            <h5>Data Types</h5>
+                                            <label class="checkbox-option">
+                                                <input type="checkbox" id="export-water-levels" checked>
+                                                <span class="checkmark"></span>
+                                                Water Level Readings
+                                            </label>
+                                            <label class="checkbox-option">
+                                                <input type="checkbox" id="export-alerts">
+                                                <span class="checkmark"></span>
+                                                Alert History
+                                            </label>
+                                            <label class="checkbox-option">
+                                                <input type="checkbox" id="export-device-health">
+                                                <span class="checkmark"></span>
+                                                Device Health Data
+                                            </label>
+                                            <label class="checkbox-option">
+                                                <input type="checkbox" id="export-weather">
+                                                <span class="checkmark"></span>
+                                                Weather Data
+                                            </label>
+                                            <label class="checkbox-option">
+                                                <input type="checkbox" id="export-predictions">
+                                                <span class="checkmark"></span>
+                                                AI Predictions
+                                            </label>
+                                        </div>
+                                        
+                                        <div class="option-group">
+                                            <h5>Sites</h5>
+                                            <label class="checkbox-option">
+                                                <input type="checkbox" id="export-all-sites" checked onchange="toggleAllSites()">
+                                                <span class="checkmark"></span>
+                                                All Sites
+                                            </label>
+                                            <div id="site-selection" class="site-options">
+                                                <!-- Site checkboxes populated by JavaScript -->
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-section">
+                                    <h4>Time Range</h4>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="export-start-date">Start Date</label>
+                                            <input type="date" id="export-start-date" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="export-end-date">End Date</label>
+                                            <input type="date" id="export-end-date" required>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-section">
+                                    <h4>Export Format</h4>
+                                    <div class="format-options">
+                                        <label class="radio-option">
+                                            <input type="radio" name="export-format" value="csv" checked>
+                                            <span class="radio-mark"></span>
+                                            CSV (Comma Separated Values)
+                                        </label>
+                                        <label class="radio-option">
+                                            <input type="radio" name="export-format" value="json">
+                                            <span class="radio-mark"></span>
+                                            JSON (JavaScript Object Notation)
+                                        </label>
+                                        <label class="radio-option">
+                                            <input type="radio" name="export-format" value="excel">
+                                            <span class="radio-mark"></span>
+                                            Excel Spreadsheet
+                                        </label>
+                                        <label class="radio-option">
+                                            <input type="radio" name="export-format" value="pdf">
+                                            <span class="radio-mark"></span>
+                                            PDF Report
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-section">
+                                    <h4>Additional Options</h4>
+                                    <label class="checkbox-option">
+                                        <input type="checkbox" id="include-metadata">
+                                        <span class="checkmark"></span>
+                                        Include Metadata (device info, calibration dates, etc.)
+                                    </label>
+                                    <label class="checkbox-option">
+                                        <input type="checkbox" id="compress-export">
+                                        <span class="checkmark"></span>
+                                        Compress Export (ZIP format)
+                                    </label>
+                                    <label class="checkbox-option">
+                                        <input type="checkbox" id="email-export">
+                                        <span class="checkmark"></span>
+                                        Email Export Link
+                                    </label>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-secondary" onclick="closeExportModal()">Cancel</button>
+                            <button class="btn btn-primary" onclick="startExport()">
+                                <i class="fas fa-download"></i> Start Export
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="profile-page" class="content-page">
+                <div class="page-header">
+                    <h1>Profile & Settings</h1>
+                </div>
+
+                <div class="profile-container">
+                    <!-- Profile Information Card -->
+                    <div class="profile-card">
+                        <div class="profile-header">
+                            <div class="profile-avatar">
+                                <div class="avatar-circle">
+                                    <i class="fas fa-user"></i>
+                                </div>
+                                <button class="change-avatar-btn" onclick="showChangeAvatarModal()">
+                                    <i class="fas fa-camera"></i>
+                                </button>
+                            </div>
+                            <div class="profile-info">
+                                <h2 id="profile-name">Dr. Rajesh Kumar</h2>
+                                <p id="profile-role">Senior Hydrologist</p>
+                                <p id="profile-department">Water Resource Management</p>
+                                <span class="profile-status online">
+                                    <i class="fas fa-circle"></i> Online
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="profile-stats">
+                            <div class="stat-item">
+                                <span class="stat-number">156</span>
+                                <span class="stat-label">Alerts Handled</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-number">23</span>
+                                <span class="stat-label">Sites Managed</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-number">98%</span>
+                                <span class="stat-label">Response Rate</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Settings Tabs -->
+                    <div class="settings-container">
+                        <div class="settings-tabs">
+                            <button class="settings-tab-btn active" onclick="showProfileTab('personal')">Personal Info</button>
+                            <button class="settings-tab-btn" onclick="showProfileTab('notifications')">Notifications</button>
+                            <button class="settings-tab-btn" onclick="showProfileTab('security')">Security</button>
+                            <button class="settings-tab-btn" onclick="showProfileTab('preferences')">Preferences</button>
+                            <button class="settings-tab-btn" onclick="showProfileTab('permissions')">Permissions</button>
+                        </div>
+
+                        <!-- Personal Information Tab -->
+                        <div id="personal-tab" class="settings-tab-content active">
+                            <div class="tab-header">
+                                <h3>Personal Information</h3>
+                                <button class="btn btn-primary" onclick="editPersonalInfo()">
+                                    <i class="fas fa-edit"></i> Edit
+                                </button>
+                            </div>
+                            
+                            <form id="personal-info-form" class="profile-form">
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="first-name">First Name</label>
+                                        <input type="text" id="first-name" value="Rajesh" readonly>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="last-name">Last Name</label>
+                                        <input type="text" id="last-name" value="Kumar" readonly>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="email">Email Address</label>
+                                        <input type="email" id="email" value="rajesh.kumar@waterboard.gov.in" readonly>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="phone">Phone Number</label>
+                                        <input type="tel" id="phone" value="+91 98765 43210" readonly>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="title">Job Title</label>
+                                        <input type="text" id="title" value="Senior Hydrologist" readonly>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="employee-id">Employee ID</label>
+                                        <input type="text" id="employee-id" value="WB2024001" readonly>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-row">
+                                    <div class="form-group full-width">
+                                        <label for="bio">Bio</label>
+                                        <textarea id="bio" rows="3" readonly>Experienced hydrologist with 15+ years in water resource management and flood prediction systems.</textarea>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-actions" id="personal-actions" style="display: none;">
+                                    <button type="button" class="btn btn-secondary" onclick="cancelEditPersonalInfo()">Cancel</button>
+                                    <button type="button" class="btn btn-primary" onclick="savePersonalInfo()">
+                                        <i class="fas fa-save"></i> Save Changes
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Notifications Tab -->
+                        <div id="notifications-tab" class="settings-tab-content">
+                            <div class="tab-header">
+                                <h3>Notification Preferences</h3>
+                                <p class="tab-description">Configure how and when you receive notifications</p>
+                            </div>
+                            
+                            <div class="notification-settings">
+                                <div class="notification-category">
+                                    <h4>Alert Notifications</h4>
+                                    <div class="notification-options">
+                                        <div class="notification-option">
+                                            <div class="option-info">
+                                                <span class="option-title">Critical Water Level Alerts</span>
+                                                <span class="option-description">Immediate notifications for emergency situations</span>
+                                            </div>
+                                            <div class="notification-channels">
+                                                <label class="toggle-switch">
+                                                    <input type="checkbox" id="critical-email" checked>
+                                                    <span class="toggle-slider"></span>
+                                                    <span class="toggle-label">Email</span>
+                                                </label>
+                                                <label class="toggle-switch">
+                                                    <input type="checkbox" id="critical-sms" checked>
+                                                    <span class="toggle-slider"></span>
+                                                    <span class="toggle-label">SMS</span>
+                                                </label>
+                                                <label class="toggle-switch">
+                                                    <input type="checkbox" id="critical-push" checked>
+                                                    <span class="toggle-slider"></span>
+                                                    <span class="toggle-label">Push</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="notification-option">
+                                            <div class="option-info">
+                                                <span class="option-title">Warning Level Alerts</span>
+                                                <span class="option-description">Notifications for elevated water levels</span>
+                                            </div>
+                                            <div class="notification-channels">
+                                                <label class="toggle-switch">
+                                                    <input type="checkbox" id="warning-email" checked>
+                                                    <span class="toggle-slider"></span>
+                                                    <span class="toggle-label">Email</span>
+                                                </label>
+                                                <label class="toggle-switch">
+                                                    <input type="checkbox" id="warning-sms">
+                                                    <span class="toggle-slider"></span>
+                                                    <span class="toggle-label">SMS</span>
+                                                </label>
+                                                <label class="toggle-switch">
+                                                    <input type="checkbox" id="warning-push" checked>
+                                                    <span class="toggle-slider"></span>
+                                                    <span class="toggle-label">Push</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="notification-category">
+                                    <h4>System Notifications</h4>
+                                    <div class="notification-options">
+                                        <div class="notification-option">
+                                            <div class="option-info">
+                                                <span class="option-title">Device Status Updates</span>
+                                                <span class="option-description">Notifications about device connectivity and health</span>
+                                            </div>
+                                            <div class="notification-channels">
+                                                <label class="toggle-switch">
+                                                    <input type="checkbox" id="device-email" checked>
+                                                    <span class="toggle-slider"></span>
+                                                    <span class="toggle-label">Email</span>
+                                                </label>
+                                                <label class="toggle-switch">
+                                                    <input type="checkbox" id="device-push">
+                                                    <span class="toggle-slider"></span>
+                                                    <span class="toggle-label">Push</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="notification-option">
+                                            <div class="option-info">
+                                                <span class="option-title">Weekly Reports</span>
+                                                <span class="option-description">Summary of weekly activities and statistics</span>
+                                            </div>
+                                            <div class="notification-channels">
+                                                <label class="toggle-switch">
+                                                    <input type="checkbox" id="report-email" checked>
+                                                    <span class="toggle-slider"></span>
+                                                    <span class="toggle-label">Email</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="notification-settings-footer">
+                                    <button class="btn btn-primary" onclick="saveNotificationSettings()">
+                                        <i class="fas fa-save"></i> Save Preferences
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Security Tab -->
+                        <div id="security-tab" class="settings-tab-content">
+                            <div class="tab-header">
+                                <h3>Security Settings</h3>
+                                <p class="tab-description">Manage your account security and privacy</p>
+                            </div>
+                            
+                            <div class="security-settings">
+                                <div class="security-section">
+                                    <h4>Password & Authentication</h4>
+                                    <div class="security-option">
+                                        <div class="option-info">
+                                            <span class="option-title">Change Password</span>
+                                            <span class="option-description">Last changed 45 days ago</span>
+                                        </div>
+                                        <button class="btn btn-outline" onclick="showChangePasswordModal()">
+                                            <i class="fas fa-key"></i> Change Password
+                                        </button>
+                                    </div>
+                                    
+                                    <div class="security-option">
+                                        <div class="option-info">
+                                            <span class="option-title">Two-Factor Authentication</span>
+                                            <span class="option-description">Add an extra layer of security</span>
+                                        </div>
+                                        <button class="btn btn-primary" onclick="setup2FA()">
+                                            <i class="fas fa-shield-alt"></i> Enable 2FA
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <div class="security-section">
+                                    <h4>Login Activity</h4>
+                                    <div class="login-history">
+                                        <div class="login-entry">
+                                            <div class="login-info">
+                                                <span class="login-device">Windows PC - Chrome</span>
+                                                <span class="login-location">Hyderabad, IN</span>
+                                                <span class="login-time">Current Session</span>
+                                            </div>
+                                            <span class="login-status current">Current</span>
+                                        </div>
+                                        <div class="login-entry">
+                                            <div class="login-info">
+                                                <span class="login-device">Android Mobile - App</span>
+                                                <span class="login-location">Hyderabad, IN</span>
+                                                <span class="login-time">2 hours ago</span>
+                                            </div>
+                                            <button class="revoke-btn" onclick="revokeSession('mobile-001')">
+                                                <i class="fas fa-times"></i> Revoke
+                                            </button>
+                                        </div>
+                                        <div class="login-entry">
+                                            <div class="login-info">
+                                                <span class="login-device">iPad - Safari</span>
+                                                <span class="login-location">Mumbai, IN</span>
+                                                <span class="login-time">1 day ago</span>
+                                            </div>
+                                            <button class="revoke-btn" onclick="revokeSession('ipad-001')">
+                                                <i class="fas fa-times"></i> Revoke
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Preferences Tab -->
+                        <div id="preferences-tab" class="settings-tab-content">
+                            <div class="tab-header">
+                                <h3>Application Preferences</h3>
+                                <p class="tab-description">Customize your dashboard and interface</p>
+                            </div>
+                            
+                            <div class="preferences-settings">
+                                <div class="preference-section">
+                                    <h4>Display Settings</h4>
+                                    <div class="preference-option">
+                                        <label for="theme-select">Theme</label>
+                                        <select id="theme-select" onchange="changeTheme()">
+                                            <option value="light">Light</option>
+                                            <option value="dark">Dark</option>
+                                            <option value="auto">Auto (System)</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="preference-option">
+                                        <label for="language-select">Language</label>
+                                        <select id="language-select" onchange="changeLanguage()">
+                                            <option value="en">English</option>
+                                            <option value="hi">हिन्दी (Hindi)</option>
+                                            <option value="te">తెలుగు (Telugu)</option>
+                                            <option value="ta">தமிழ் (Tamil)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                
+                                <div class="preference-section">
+                                    <h4>Dashboard Settings</h4>
+                                    <div class="preference-option">
+                                        <label for="refresh-interval">Auto Refresh Interval</label>
+                                        <select id="refresh-interval" onchange="updateRefreshInterval()">
+                                            <option value="30">30 seconds</option>
+                                            <option value="60" selected>1 minute</option>
+                                            <option value="300">5 minutes</option>
+                                            <option value="600">10 minutes</option>
+                                            <option value="0">Manual only</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="preference-option checkbox-option">
+                                        <label class="checkbox-container">
+                                            <input type="checkbox" id="show-tooltips" checked>
+                                            <span class="checkmark"></span>
+                                            Show tooltips and help text
+                                        </label>
+                                    </div>
+                                    
+                                    <div class="preference-option checkbox-option">
+                                        <label class="checkbox-container">
+                                            <input type="checkbox" id="enable-sounds" checked>
+                                            <span class="checkmark"></span>
+                                            Enable notification sounds
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="preferences-footer">
+                                    <button class="btn btn-primary" onclick="savePreferences()">
+                                        <i class="fas fa-save"></i> Save Preferences
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Permissions Tab -->
+                        <div id="permissions-tab" class="settings-tab-content">
+                            <div class="tab-header">
+                                <h3>Access Permissions</h3>
+                                <p class="tab-description">Your current access levels and permissions</p>
+                            </div>
+                            
+                            <div class="permissions-settings">
+                                <div class="permissions-overview">
+                                    <div class="permission-card">
+                                        <h4>Role: Senior Hydrologist</h4>
+                                        <p>Full access to monitoring systems and alert management</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="permissions-list">
+                                    <div class="permission-category">
+                                        <h4>Dashboard & Monitoring</h4>
+                                        <div class="permission-items">
+                                            <div class="permission-item granted">
+                                                <i class="fas fa-check-circle"></i>
+                                                <span>View water level data</span>
+                                            </div>
+                                            <div class="permission-item granted">
+                                                <i class="fas fa-check-circle"></i>
+                                                <span>Access real-time monitoring</span>
+                                            </div>
+                                            <div class="permission-item granted">
+                                                <i class="fas fa-check-circle"></i>
+                                                <span>View historical data</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="permission-category">
+                                        <h4>Alert Management</h4>
+                                        <div class="permission-items">
+                                            <div class="permission-item granted">
+                                                <i class="fas fa-check-circle"></i>
+                                                <span>Acknowledge alerts</span>
+                                            </div>
+                                            <div class="permission-item granted">
+                                                <i class="fas fa-check-circle"></i>
+                                                <span>Dismiss warnings</span>
+                                            </div>
+                                            <div class="permission-item granted">
+                                                <i class="fas fa-check-circle"></i>
+                                                <span>Create manual alerts</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="permission-category">
+                                        <h4>Device Management</h4>
+                                        <div class="permission-items">
+                                            <div class="permission-item granted">
+                                                <i class="fas fa-check-circle"></i>
+                                                <span>View device status</span>
+                                            </div>
+                                            <div class="permission-item granted">
+                                                <i class="fas fa-check-circle"></i>
+                                                <span>Configure device settings</span>
+                                            </div>
+                                            <div class="permission-item denied">
+                                                <i class="fas fa-times-circle"></i>
+                                                <span>Add new devices</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="permission-category">
+                                        <h4>Data Export</h4>
+                                        <div class="permission-items">
+                                            <div class="permission-item granted">
+                                                <i class="fas fa-check-circle"></i>
+                                                <span>Export reports</span>
+                                            </div>
+                                            <div class="permission-item granted">
+                                                <i class="fas fa-check-circle"></i>
+                                                <span>Download historical data</span>
+                                            </div>
+                                            <div class="permission-item denied">
+                                                <i class="fas fa-times-circle"></i>
+                                                <span>Bulk data export</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="permissions-footer">
+                                    <p class="permissions-note">
+                                        <i class="fas fa-info-circle"></i>
+                                        To request additional permissions, contact your system administrator.
+                                    </p>
+                                    <button class="btn btn-outline" onclick="requestPermissions()">
+                                        <i class="fas fa-paper-plane"></i> Request Access
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Change Password Modal -->
+                <div id="change-password-modal" class="modal">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h3>Change Password</h3>
+                            <button class="modal-close" onclick="closeChangePasswordModal()">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            <form id="change-password-form">
+                                <div class="form-group">
+                                    <label for="current-password">Current Password</label>
+                                    <input type="password" id="current-password" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="new-password">New Password</label>
+                                    <input type="password" id="new-password" required>
+                                    <div class="password-strength" id="password-strength"></div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="confirm-password">Confirm New Password</label>
+                                    <input type="password" id="confirm-password" required>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-secondary" onclick="closeChangePasswordModal()">Cancel</button>
+                            <button class="btn btn-primary" onclick="changePassword()">
+                                <i class="fas fa-save"></i> Change Password
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Notification Panel -->
+    <div id="notification-panel" class="notification-panel">
+        <div class="panel-header">
+            <h3>Notifications</h3>
+            <button onclick="hideNotifications()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="notification-list">
+            <div class="notification-item danger">
+                <i class="fas fa-exclamation-triangle"></i>
+                <div class="notification-content">
+                    <div class="notification-title">High Water Level Alert</div>
+                    <div class="notification-message">Site RS-001 exceeded threshold (3.2m)</div>
+                    <div class="notification-time">5 minutes ago</div>
+                </div>
+            </div>
+            <div class="notification-item warning">
+                <i class="fas fa-battery-quarter"></i>
+                <div class="notification-content">
+                    <div class="notification-title">Low Battery Warning</div>
+                    <div class="notification-message">Device RS-003 battery at 15%</div>
+                    <div class="notification-time">1 hour ago</div>
+                </div>
+            </div>
+            <div class="notification-item info">
+                <i class="fas fa-sync-alt"></i>
+                <div class="notification-content">
+                    <div class="notification-title">System Update</div>
+                    <div class="notification-message">Daily calibration completed</div>
+                    <div class="notification-time">2 hours ago</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/maps.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/alerts.js"></script>
+    <script src="js/heatmap.js"></script>
+    <script src="js/devices.js"></script>
+    <script src="js/analytics.js"></script>
+    <script src="js/profile.js"></script>
+    <script src="js/app.js"></script>
+</html>

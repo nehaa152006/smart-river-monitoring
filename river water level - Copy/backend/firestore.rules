@@ -1,0 +1,152 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && getUserRole() == 'admin';
+    }
+    
+    function isOperator() {
+      return isAuthenticated() && getUserRole() in ['admin', 'operator'];
+    }
+    
+    function isSystem() {
+      return isAuthenticated() && getUserRole() in ['admin', 'operator', 'system'];
+    }
+    
+    function canAccessSite(siteId) {
+      return isOperator() || 
+             exists(/databases/$(database)/documents/sitePermissions/$(request.auth.uid + '_' + siteId));
+    }
+    
+    function hasPermission(siteId, permission) {
+      return isOperator() || 
+             (exists(/databases/$(database)/documents/sitePermissions/$(request.auth.uid + '_' + siteId)) &&
+              get(/databases/$(database)/documents/sitePermissions/$(request.auth.uid + '_' + siteId)).data[permission] == true);
+    }
+
+    // Users collection - mirrors PostgreSQL users table for offline access
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow write: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Sites collection - cached site data for offline access
+    match /sites/{siteId} {
+      allow read: if isAuthenticated() && canAccessSite(siteId);
+      allow write: if isAuthenticated() && hasPermission(siteId, 'canEdit');
+    }
+
+    // Devices collection - cached device data
+    match /devices/{deviceId} {
+      allow read: if isAuthenticated() && canAccessSite(resource.data.siteId);
+      allow write: if isAuthenticated() && hasPermission(resource.data.siteId, 'canEdit');
+    }
+
+    // Sensor data collection (MongoDB data cached in Firestore for real-time updates)
+    match /sensorData/{readingId} {
+      allow read: if isAuthenticated() && canAccessSite(resource.data.siteId);
+      allow write: if isSystem();
+    }
+
+    // Real-time sensor readings (latest data per device)
+    match /realTimeData/{deviceId} {
+      allow read: if isAuthenticated() && canAccessSite(resource.data.siteId);
+      allow write: if isSystem();
+    }
+
+    // Alerts collection - real-time alert notifications
+    match /alerts/{alertId} {
+      allow read: if isAuthenticated() && canAccessSite(resource.data.siteId);
+      allow write: if isSystem();
+      allow update: if isAuthenticated() && 
+                      canAccessSite(resource.data.siteId) && 
+                      hasPermission(resource.data.siteId, 'canManageAlerts') &&
+                      // Only allow updating acknowledgment fields
+                      request.resource.data.diff(resource.data).affectedKeys()
+                        .hasOnly(['isAcknowledged', 'acknowledgedBy', 'acknowledgedAt']);
+    }
+
+    // Alert configurations
+    match /alertConfigurations/{configId} {
+      allow read: if isAuthenticated() && canAccessSite(resource.data.siteId);
+      allow write: if isAuthenticated() && hasPermission(resource.data.siteId, 'canManageAlerts');
+    }
+
+    // User notifications (in-app notifications)
+    match /notifications/{userId} {
+      match /messages/{messageId} {
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
+    }
+
+    // Site permissions
+    match /sitePermissions/{permissionId} {
+      allow read: if isAuthenticated() && 
+                    (request.auth.uid == resource.data.userId || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // Device tokens for push notifications
+    match /deviceTokens/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // User preferences and settings
+    match /userPreferences/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // System status and health checks
+    match /systemStatus/{statusId} {
+      allow read: if isAuthenticated();
+      allow write: if isSystem();
+    }
+
+    // Analytics and reporting data (aggregated)
+    match /analytics/{reportId} {
+      allow read: if isAuthenticated() && 
+                    (canAccessSite(resource.data.siteId) || resource.data.siteId == null);
+      allow write: if isSystem();
+    }
+
+    // Forecasts and predictions
+    match /forecasts/{forecastId} {
+      allow read: if isAuthenticated() && canAccessSite(resource.data.siteId);
+      allow write: if isSystem();
+    }
+
+    // Weather data
+    match /weatherData/{locationId} {
+      allow read: if isAuthenticated();
+      allow write: if isSystem();
+    }
+
+    // Maintenance logs
+    match /maintenanceLogs/{logId} {
+      allow read: if isAuthenticated() && canAccessSite(resource.data.siteId);
+      allow write: if isAuthenticated() && hasPermission(resource.data.siteId, 'canEdit');
+    }
+
+    // Data export requests
+    match /exportRequests/{requestId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    // Activity logs (user activity tracking)
+    match /activityLogs/{logId} {
+      allow read: if isAdmin() || (isAuthenticated() && request.auth.uid == resource.data.userId);
+      allow create: if isAuthenticated();
+    }
+  }
+}
